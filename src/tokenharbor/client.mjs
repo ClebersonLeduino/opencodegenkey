@@ -34,34 +34,34 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** SEL map: candidatos por ação (data-testid primeiro, texto como fallback). */
 const SEL = {
   signupTab: [
-    () => page.getByRole("button", { name: /^sign up$/i, exact: true }),
-    () => page.locator('[data-testid="signup-tab"]').first(),
-    () => page.locator('button:has-text("Sign up")').first(),
+    (page) => page.getByRole("button", { name: /^sign up$/i, exact: true }),
+    (page) => page.locator('[data-testid="signup-tab"]').first(),
+    (page) => page.locator('button:has-text("Sign up")').first(),
   ],
   createAccount: [
-    () => page.getByRole("button", { name: /create account/i, exact: true }),
-    () => page.locator('[data-testid="create-account"]').first(),
-    () => page.locator('button[type="submit"]:has-text("Create account")').first(),
+    (page) => page.getByRole("button", { name: /create account/i, exact: true }),
+    (page) => page.locator('[data-testid="create-account"]').first(),
+    (page) => page.locator('button[type="submit"]:has-text("Create account")').first(),
   ],
   enableFreeModels: [
-    () => page.getByRole("button", { name: "Enable free models", exact: true }),
-    () => page.getByRole("button", { name: /^enable free models$/i }),
-    () => page.locator("button:has-text('Enable free models')").first(),
+    (page) => page.getByRole("button", { name: "Enable free models", exact: true }),
+    (page) => page.getByRole("button", { name: /^enable free models$/i }),
+    (page) => page.locator("button:has-text('Enable free models')").first(),
   ],
   verifyEmail: [
-    () => page.getByRole("button", { name: /verify email/i, exact: true }),
-    () => page.locator('[data-testid="verify-email"]').first(),
-    () => page.locator('button:has-text("Verify email")').first(),
+    (page) => page.getByRole("button", { name: /verify email/i, exact: true }),
+    (page) => page.locator('[data-testid="verify-email"]').first(),
+    (page) => page.locator('button:has-text("Verify email")').first(),
   ],
   newKey: [
-    () => page.getByRole("button", { name: /\+\s*new key|new key/i, exact: true }),
-    () => page.locator('[data-testid="new-key"]').first(),
-    () => page.locator('button:has-text("New key")').first(),
+    (page) => page.getByRole("button", { name: /\+\s*new key|new key/i, exact: true }),
+    (page) => page.locator('[data-testid="new-key"]').first(),
+    (page) => page.locator('button:has-text("New key")').first(),
   ],
   createKey: [
-    () => page.getByRole("button", { name: /^create key$/i, exact: true }),
-    () => page.locator('[data-testid="create-key"]').first(),
-    () => page.locator('button[type="submit"]:has-text("Create key")').first(),
+    (page) => page.getByRole("button", { name: /^create key$/i, exact: true }),
+    (page) => page.locator('[data-testid="create-key"]').first(),
+    (page) => page.locator('button[type="submit"]:has-text("Create key")').first(),
   ],
 };
 
@@ -73,7 +73,7 @@ export async function clickAny(page, locators, label) {
   const deadline = Date.now() + 8000;
   let lastErr = null;
   for (const getLocator of locators) {
-    const loc = getLocator();
+    const loc = getLocator(page);
     try {
       if (await loc.count().catch(() => 0) === 0) continue;
       await loc.waitFor({ state: "visible", timeout: Math.max(500, deadline - Date.now()) });

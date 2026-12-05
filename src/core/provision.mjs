@@ -203,8 +203,8 @@ async function attempt(browser, opts, attemptNo) {
     // di fase yang nunggu 1-4 menit. Session cookies disimpan dulu buat hybrid
     // (verify + mint dari IP bawaan).
     const storage = await platformContext.storageState().catch(() => null);
-    await platformPage.close().catch(() => {});
-    await platformContext.close().catch(() => {});
+    await platformPage?.close().catch(() => {});
+    await platformContext?.close().catch(() => {});
     if (!storage) throw new Error("storageState gagal setelah signup — session tidak bisa dipakai untuk verify");
 
     // 4. Read the link from the inbox and follow it (murni HTTP polling).
@@ -370,9 +370,9 @@ async function attempt(browser, opts, attemptNo) {
     };
   } finally {
     if (inbox) await inbox.close().catch(() => {});
-    await platformPage.close().catch(() => {});
+    await platformPage?.close().catch(() => {});
     await inboxPage?.close().catch(() => {});
-    await platformContext.close().catch(() => {});
+    await platformContext?.close().catch(() => {});
     await inboxContext?.close().catch(() => {});
     await directContext?.close().catch(() => {});
   }
