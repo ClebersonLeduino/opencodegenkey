@@ -285,7 +285,10 @@ async function main() {
 }
 
 function parseProxyLine(str) {
-  const [h, p, u, pa] = str.split(":");
+  let s = str.trim();
+  if (s.startsWith("http://")) s = s.slice(7);
+  else if (s.startsWith("https://")) s = s.slice(8);
+  const [h, p, u, pa] = s.split(":");
   const o = { server: `http://${h}:${p}` };
   if (u) o.username = u;
   if (pa) o.password = pa;
@@ -295,22 +298,28 @@ function parseProxyLine(str) {
 let lastNavStatus = 0;
 
 async function classifyError(page, err) {
-  const url = page?.url?.() || "";
-  let title = "";
-  try { title = await page.title(); } catch {}
-  let snippet = "";
-  try { snippet = (await page.locator("body").innerText({ timeout: 500 })).slice(0, 400); } catch {}
-  const status = lastNavStatus;
-  const msg = String(err?.message || err || "").toLowerCase();
-  const text = (snippet + " " + title).toLowerCase();
-  let kind = "other";
-  if (/throttled|take a breath|a bit fast|too many requests|429/i.test(msg + text)) kind = "throttle";
-  else if (/rate limit|try again|too many sign.?ups|many sign-ups from this network|try again in an hour/i.test(msg + text)) kind = "rate";
-  else if (/turnstile|quick human check|challenge|captcha|verify you are human/i.test(msg + text)) kind = "captcha";
-  else if (/verify email|verify your email|check your inbox|confirm your email/i.test(msg + text)) kind = "verify";
-  else if (/network|econnrefused|etimedout|enotfound|socket hang up|proxy|tls|ssl/i.test(msg)) kind = "network";
-  OUT.log(JSON.stringify({ kind, url, status, title, snippet, err: err?.message || err }));
-  return { kind, url, status, title, snippet, err: err?.message || err };
+  try {
+    if (!page) return { kind: "other", url: "", status: 0, title: "", snippet: "", err: err?.message || err };
+    const url = page?.url?.() || "";
+    let title = "";
+    try { title = await page.title(); } catch {}
+    let snippet = "";
+    try { snippet = (await page.locator("body").innerText({ timeout: 500 })).slice(0, 400); } catch {}
+    const status = lastNavStatus;
+    const msg = String(err?.message || err || "").toLowerCase();
+    const text = (snippet + " " + title).toLowerCase();
+    const combined = msg + " " + text;
+    let kind = "other";
+    if (/throttled|take a breath|a bit fast|too many requests|429/i.test(combined)) kind = "throttle";
+    else if (/rate limit|try again|too many sign.?ups|many sign-ups from this network|try again in an hour/i.test(combined)) kind = "rate";
+    else if (/turnstile|quick human check|challenge|captcha|verify you are human/i.test(combined)) kind = "captcha";
+    else if (/verify email|verify your email|check your inbox|confirm your email/i.test(combined)) kind = "verify";
+    else if (/network|econnrefused|etimedout|enotfound|socket hang up|proxy|tls|ssl|net::|page is not defined|context closed|target closed|session closed/i.test(combined)) kind = "network";
+    OUT.log(JSON.stringify({ kind, url, status, title, snippet, err: err?.message || err }));
+    return { kind, url, status, title, snippet, err: err?.message || err };
+  } catch (e) {
+    return { kind: "other", url: "", status: 0, title: "", snippet: "", err: err?.message || err };
+  }
 }
 
 main();

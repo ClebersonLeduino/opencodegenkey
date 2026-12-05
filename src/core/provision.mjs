@@ -40,21 +40,27 @@ function trackNavStatus(page) {
 
 /** Enhanced error classification with page context. */
 export async function classifyError(page, err, getLastStatus) {
-  const url = page?.url?.() || "";
-  let title = "";
-  try { title = await page.title(); } catch {}
-  let snippet = "";
-  try { snippet = (await page.locator("body").innerText({ timeout: 500 })).slice(0, 400); } catch {}
-  const status = getLastStatus ? getLastStatus() : 0;
-  const msg = String(err?.message || err || "").toLowerCase();
-  const text = (snippet + " " + title).toLowerCase();
-  let kind = "other";
-  if (/throttled|take a breath|a bit fast|too many requests|429/i.test(msg + text)) kind = "throttle";
-  else if (/rate limit|try again|too many sign.?ups|many sign-ups from this network|try again in an hour/i.test(msg + text)) kind = "rate";
-  else if (/turnstile|quick human check|challenge|captcha|verify you are human/i.test(msg + text)) kind = "captcha";
-  else if (/verify email|verify your email|check your inbox|confirm your email/i.test(msg + text)) kind = "verify";
-  else if (/network|econnrefused|etimedout|enotfound|socket hang up|proxy|tls|ssl/i.test(msg)) kind = "network";
-  return { kind, url, status, title, snippet, err: err?.message || err };
+  try {
+    if (!page) return { kind: classify(err), url: "", status: 0, title: "", snippet: "", err: err?.message || err };
+    const url = page?.url?.() || "";
+    let title = "";
+    try { title = await page.title(); } catch {}
+    let snippet = "";
+    try { snippet = (await page.locator("body").innerText({ timeout: 500 })).slice(0, 400); } catch {}
+    const status = getLastStatus ? getLastStatus() : 0;
+    const msg = String(err?.message || err || "").toLowerCase();
+    const text = (snippet + " " + title).toLowerCase();
+    const combined = msg + " " + text;
+    let kind = "other";
+    if (/throttled|take a breath|a bit fast|too many requests|429/i.test(combined)) kind = "throttle";
+    else if (/rate limit|try again|too many sign.?ups|many sign-ups from this network|try again in an hour/i.test(combined)) kind = "rate";
+    else if (/turnstile|quick human check|challenge|captcha|verify you are human/i.test(combined)) kind = "captcha";
+    else if (/verify email|verify your email|check your inbox|confirm your email/i.test(combined)) kind = "verify";
+    else if (/network|econnrefused|etimedout|enotfound|socket hang up|proxy|tls|ssl|net::|page is not defined|context closed|target closed|session closed/i.test(combined)) kind = "network";
+    return { kind, url, status, title, snippet, err: err?.message || err };
+  } catch (e) {
+    return { kind: classify(err), url: "", status: 0, title: "", snippet: "", err: err?.message || err };
+  }
 }
 
 /** Legacy classify for backward compat. */
@@ -67,7 +73,7 @@ export function classify(err) {
     return "mail-timeout";
   if (m.includes("too many") || m.includes("rate limit") || m.includes("429") || m.includes("throttled") || m.includes("take a breath") || m.includes("quick human check") || m.includes("blocked") || m.includes("sign.?up") || m.includes("try again"))
     return "rate-limit";
-  if (m.includes("net::") || m.includes("timeout") || m.includes("econnreset") || m.includes("enotfound") || m.includes("econnrefused") || m.includes("ehostunreach") || m.includes("proxy"))
+  if (m.includes("net::") || m.includes("timeout") || m.includes("econnreset") || m.includes("enotfound") || m.includes("econnrefused") || m.includes("ehostunreach") || m.includes("proxy") || m.includes("page is not defined") || m.includes("context closed") || m.includes("target closed") || m.includes("session closed"))
     return "network";
   return "other";
 }
@@ -322,6 +328,9 @@ async function attempt(browser, opts, attemptNo) {
         lastVerifyErr = err;
         const ctx = await classifyError(fbPage, err, getFbNavStatus);
         const k = ctx.kind;
+        // Attach classification to error for outer catch to use
+        err.classifiedKind = k;
+        err.classifiedCtx = ctx;
         if (k === "rate-limit" || k === "email-taken" || k === "mail-timeout") throw err;
         if (round < 2) {
           const backoff = 3000 * (round + 1);
@@ -332,11 +341,18 @@ async function attempt(browser, opts, attemptNo) {
     }
     throw lastVerifyErr;
   } catch (err) {
-    // Use platform page for classification if available, else fbPage
-    const pageForClassify = platformPage || fbPage;
-    const getNavStatus = platformPage ? getPlatformNavStatus : getFbNavStatus;
-    const ctx = pageForClassify ? await classifyError(pageForClassify, err, getNavStatus) : { kind: classify(err) };
-    const kind = ctx.kind;
+    // Use classification from retry loop if available, else classify now
+    let kind, ctx;
+    if (err.classifiedKind) {
+      kind = err.classifiedKind;
+      ctx = err.classifiedCtx;
+    } else {
+      // Use platform page for classification if available, else fbPage
+      const pageForClassify = platformPage || fbPage;
+      const getNavStatus = platformPage ? getPlatformNavStatus : getFbNavStatus;
+      ctx = pageForClassify ? await classifyError(pageForClassify, err, getNavStatus) : { kind: classify(err) };
+      kind = ctx.kind;
+    }
     // Ban hook: tell the caller this proxy is burnt so it is never reused.
     if (kind === "rate-limit" && pick && opts.onProxyFail) {
       try { opts.onProxyFail(pick.server, kind, err.message); } catch { /* ignore */ }
