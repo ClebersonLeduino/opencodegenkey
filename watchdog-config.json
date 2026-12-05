@@ -1,0 +1,10 @@
+{
+  "target_tokens_min": 10,
+  "target_tokens_max": 30,
+  "expiry_days": 7,
+  "check_interval_seconds": 60,
+  "farm_dir": "C:\\Users\\Administrador\\.config\\opencode\\opencodegenkey",
+  "proxy_dir": "C:\\Users\\Administrador\\.config\\opencode\\oai-proxy",
+  "servers_json": "C:\\Users\\Administrador\\.config\\opencode\\oai-proxy\\servers.json",
+  "opencode_json": "C:\\Users\\Administrador\\.config\\opencode\\opencode.json"
+}
