@@ -1,117 +1,102 @@
-# TokenHarbor Farm
+# opencodegenkey
 
-Farm CLI untuk bikin akun + API key TokenHarbor (tokenharbor.ai) secara massal.
-Full interactive UI, jalan di **Windows (RDP)** maupun Linux (**VPS/Ubuntu**).
+Farm de chaves de API do TokenHarbor (tokenharbor.ai), com UI de terminal, fluxo híbrido e pool de proxies com cooldown em camadas. Roda em Windows e em Linux/VPS.
 
-## Run
+## Requisitos
 
-```bash
-# Linux/VPS — satu perintah: cek node + npm install + Chromium manual + jalan
-./farm.sh                    # (atau: bash farm.sh)
+- Node.js 18+
+- Chromium ou Edge instalado (o `setup.cmd` cuida disso)
+- Egresso válido: celular em 4G, proxy local ou proxy comprado
 
-# Windows — dua langkah: setup sekali (npm + browser) lalu jalan
-setup.cmd                    # sekali: node check + npm install + Edge/Chromium (manual, gak hang)
-farm.cmd
-```
+## Instalação
 
-## Auto-stock proxy (langsung jalan, nggak perlu list manual)
+Windows:
 
-```bash
-node src/stock.mjs            # fetch 4 sumber free list + check CONNECT ke target + isi pool
-node src/stock.mjs 100        # sampai minimal 100 proxy alive
-```
-Di UI: menu `0. Auto-stock proxy`, atau START farm otomatis stock kalau pool < 5.
+    setup.cmd
+    farm.cmd
 
-## Recheck + quota
+Linux/VPS:
 
-```bash
-node src/recheck.mjs          # login ulang semua akun accounts.jsonl: aktifkan free models
-                              # kalau tombol muncul, cek quota (/api/me/free-tier), tulis keys-recheck.txt
-node src/recheck.mjs 20 3     # 20 akun, 3 paralel
-```
+    ./farm.sh
 
-## Import ke 9router (otomatis, VPS)
+## Egresso
 
-```bash
-node src/import-9router.mjs   # baca keys.txt + insert connection per key ke node TokenHarbor
-```
+Toda execução precisa de egresso vivo. O `preflight` reprova a execução se houver menos egressos que o mínimo.
 
-## Fitur
+Formatos aceitos em `pools/proxies.txt`:
 
-- **Full UI CLI** — menu interaktif + dashboard live (status realtime, event ringkas, bukan log spam)
-- **Mode rotate-IP** — target N key lalu otomatis berhenti, atau sampai di-stop
-- **Proxy on/off** — bebas pakai proxy pool atau langsung IP bawaan
-- **Worker settings** — jumlah worker, retry, inbox provider, hybrid on/off
-- **Output file settings** — keys file, accounts file, logs directory — semua bisa di-set & persist di `config.json`
-- **Hybrid flow** — signup lewat proxy, verify email + mint API key lewat **IP bawaan** (kombinasi yang menghasilkan key: anti-abuse signup + Vercel checkpoint lolos)
-- **Cooldown bertingkat** — proxy soft (90s), rate (30m/60m), banned permanen (3x) — pool awet
-- **Log event** di layar (ringkas) + **full logs** ke file, auto-clear tiap run
-- **Inbox multi-provider** — tempmail.lol, mail.tm, guerrillamail, temp-email.dev (auto milih random per akun)
+    http://127.0.0.1:18080
+    http://127.0.0.1:18081
+    host:porta:usuario:senha
 
-## Setup (Windows RDP)
+Ver scripts em `proxy/`:
 
-1. Install [Node.js 18+](https://nodejs.org)
-2. Clone repo
-3. Jalankan `setup.cmd` (install deps + Chromium, sekali doang)
-4. Taruh proxy list di `pools/proxies.txt` — format per baris:
-   ```
-   host:port
-   host:port:user:pass
-   ```
-5. Double-click `farm.cmd` untuk mulai
+- `phone-up.ps1` — celular em 4G como egresso (precisa de root)
+- `phone-up-noroot.ps1` — mesma função, sem root
+- `pc-proxy.mjs` — proxy local na 18081, usando a conexão do PC
+- `preflight.ps1` — testa cada proxy e aborta se faltar egresso
+- `run.ps1` — sobe egressos, roda o preflight e inicia o farm
 
-## Pakai
+Execução completa:
 
-Menu interaktif:
-```
- 1. Proxy:           ON (328 proxy)
- 2. File proxy:      pools/proxies.txt
- 3. Worker:          3
- 4. Inbox provider:  auto
- 5. Hybrid:          ON
- 6. Output keys:     keys.txt
- 7. Output accounts: accounts.jsonl
- 8. Target:          0 (∞ sampai stop)
- 9. ▶ START farm
- S. Stop farm
-```
-- Pilih angka lalu Enter buat ubah setting (toggle)
-- `9` mulai farm — layar pindah ke dashboard live
-- `s` stop, `q` keluar, ctrl-c force
+    .\proxy\run.ps1 -Target 3
 
-## CLI headless (Linux / server)
+## Uso
 
-```bash
-# farm sampai 50 key
-node src/core/farm.mjs --target 50
+CLI:
 
-# farm tanpa batas
-node src/core/farm.mjs
-```
+    node src/core/farm.mjs --target 50
+    node src/core/farm.mjs
 
-## Struktur
+Menu interativo:
 
-```
-src/
-├── config.mjs        # settings + persist config.json
-├── events.mjs        # event bus (TUI subscribe)
-├── tui.mjs           # UI interaktif + dashboard live
-├── core/
-│   ├── farm.mjs      # orchestrator (spawn worker, monitor target)
-│   ├── worker.mjs    # per-worker loop (proxy pick, provision, event emit)
-│   └── provision.mjs # hybrid flow: signup proxy → verify+mint IP bawaan
-├── inbox/            # reader tempmail.lol / mail.tm / guerrillamail / temp-email.dev
-├── tokenharbor/      # client signup/verify/api-key (Playwright)
-└── utils/            # logger (file), random
-```
+    1. Proxy:           ON
+    2. Arquivo proxy:   pools/proxies.txt
+    3. Workers:         3
+    4. Provedor inbox:  auto
+    5. Híbrido:         ON
+    6. Saída keys:      keys.txt
+    7. Saída accounts:  accounts.jsonl
+    8. Target:          0 (infinito até parar)
+    9. START
+    S. Stop
 
-## Output
+O `target` conta as chaves já existentes no arquivo de saída — para gerar 3 novas com 12 já salvas, use `--target 15`.
 
-- `keys.txt` — satu `thk_live_...` per baris (append)
-- `accounts.jsonl` — email + password + key + proxy + hybrid flag
-- `logs/farm.log` + `logs/worker-N.log` — full logs (auto-clear tiap run, max 5MB)
+## Manutenção
 
-## Catatan
+    node src/stock.mjs            # popula pools/proxies.txt com listas públicas
+    node src/stock.mjs 100        # até 100 proxies vivos
+    node src/recheck.mjs          # relogin nas contas, reativa free models, checa cota
+    node src/import-9router.mjs   # importa keys.txt como conexões no 9router
 
-- Proxy yang rate-limit di-cooldown 30m; setelah 3x di-ban permanen ke `*-banned.txt`
-- Domain inbox yang ke-flag TokenHarbor ("email already registered") = tinggal ganti inbox provider / pakai domain sendiri + catch-all
+## Saída
+
+- `keys.txt` — uma `thk_live_...` por linha, acrescentando
+- `accounts.jsonl` — e-mail, senha, chave, proxy e flag de híbrido
+- `logs/farm.log` e `logs/worker-N.log` — log completo por execução
+
+`keys.txt` é versionado. Se o repositório virar público, as chaves ficam expostas.
+
+## Estrutura
+
+    src/
+    ├── config.mjs
+    ├── events.mjs
+    ├── tui.mjs
+    ├── core/
+    │   ├── farm.mjs
+    │   ├── worker.mjs
+    │   └── provision.mjs
+    ├── inbox/
+    ├── tokenharbor/
+    └── utils/
+    proxy/
+    pools/
+
+## Limitações conhecidas
+
+- Proxy gratuito de lista pública morre rápido; IP residencial sustenta volume
+- O TokenHarbor bloqueia o IP após 5 a 10 contas, com cooldown de cerca de 1 hora
+- Desafio anti-bot (Turnstile) não é resolvido automaticamente, apenas aguardado
+- Domínios de e-mail descartável são progressivamente bloqueados
